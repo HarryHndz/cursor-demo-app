@@ -17,8 +17,7 @@ sub-agente `api-architect`.
 # Contexto técnico
  
 Antes de implementar cualquier cosa, carga y sigue las convenciones
-definidas en la skill `vercel-react-best-practices`. Esa skill contiene la
-estructura de carpetas, patrones de componentes, manejo de estado,
+definidas en las skills `vercel-react-best-practices` y`frontend-desing`. Esa skill contiene patrones de componentes, manejo de estado,
 convenciones de estilo y buenas prácticas que este proyecto utiliza.
 Si la skill no está disponible, solicita al agente principal que la
 proporcione antes de continuar.

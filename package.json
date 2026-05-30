@@ -5,6 +5,9 @@
     "dev": "pnpm --parallel -r dev",
     "dev:frontend": "pnpm --filter frontend dev",
     "dev:backend": "pnpm --filter backend dev",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "db:generate": "pnpm --filter @splitapp/database db:generate",
+    "db:migrate": "pnpm --filter @splitapp/database db:migrate",
+    "db:studio": "pnpm --filter @splitapp/database db:studio"
   }
 }

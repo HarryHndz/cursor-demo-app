@@ -25,7 +25,7 @@ describe("GroupsService", () => {
       };
       prismaMock.group.create.mockResolvedValue(created);
 
-      const result = await service.create({ name: "Viaje" });
+      const result = await service.create({ name: "Viaje", currency: "MXN" });
 
       expect(result).toEqual(created);
       expect(prismaMock.group.create).toHaveBeenCalledWith({

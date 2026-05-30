@@ -3,8 +3,11 @@ import type {
   AddMemberWithUserInput,
   ApiErrorResponse,
   ApiSuccessResponse,
+  BalanceSettlement,
+  CreateExpenseInput,
   CreateGroupInput,
   CreateUserInput,
+  Expense,
   GroupDetail,
   GroupListItem,
   UserListItem,
@@ -96,6 +99,23 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  getExpenses: (groupId: string) =>
+    request<Expense[]>(`/api/groups/${groupId}/expenses`),
+
+  createExpense: (groupId: string, data: CreateExpenseInput) =>
+    request<Expense>(`/api/groups/${groupId}/expenses`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  deleteExpense: (groupId: string, expenseId: string) =>
+    request<void>(`/api/groups/${groupId}/expenses/${expenseId}`, {
+      method: 'DELETE',
+    }),
+
+  getBalances: (groupId: string) =>
+    request<BalanceSettlement[]>(`/api/groups/${groupId}/balances`),
 }
 
 export { ApiError }

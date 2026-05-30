@@ -57,7 +57,7 @@ export const addMemberWithUserSchema = z.object({
   }),
 });
 
-export type CreateGroupDto = z.infer<typeof createGroupSchema>["body"];
+export type CreateGroupDto = z.input<typeof createGroupSchema>["body"];
 export type AddMemberDto = z.infer<typeof addMemberSchema>["body"];
 export type AddMemberWithUserDto = z.infer<
   typeof addMemberWithUserSchema

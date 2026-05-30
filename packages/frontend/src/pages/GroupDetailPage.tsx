@@ -1,14 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert } from '../components/Alert'
+import { Modal } from '../components/Modal'
 import { Spinner } from '../components/Spinner'
 import { api } from '../lib/api'
-import type { GroupDetail, UserListItem } from '../types/api'
+import type {
+  BalanceSettlement,
+  Expense,
+  GroupDetail,
+  UserListItem,
+} from '../types/api'
+
+function formatCurrency(amount: number, currency: string): string {
+  return new Intl.NumberFormat('es-MX', {
+    style: 'currency',
+    currency,
+  }).format(amount)
+}
+
+function formatDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
 
 export function GroupDetailPage() {
   const { id } = useParams<{ id: string }>()
   const [group, setGroup] = useState<GroupDetail | null>(null)
   const [allUsers, setAllUsers] = useState<UserListItem[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [balances, setBalances] = useState<BalanceSettlement[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,17 +47,51 @@ export function GroupDetailPage() {
   const [removingUserId, setRemovingUserId] = useState<string | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
+  const [financialError, setFinancialError] = useState<string | null>(null)
+  const [showExpenseModal, setShowExpenseModal] = useState(false)
+  const [expenseDescription, setExpenseDescription] = useState('')
+  const [expenseAmount, setExpenseAmount] = useState('')
+  const [expensePaidById, setExpensePaidById] = useState('')
+  const [expenseParticipantIds, setExpenseParticipantIds] = useState<Set<string>>(
+    new Set(),
+  )
+  const [creatingExpense, setCreatingExpense] = useState(false)
+  const [createExpenseError, setCreateExpenseError] = useState<string | null>(null)
+  const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(null)
+  const [deleteExpenseError, setDeleteExpenseError] = useState<string | null>(null)
+
+  const loadFinancialData = useCallback(async () => {
+    if (!id) return
+    setFinancialError(null)
+    try {
+      const [expensesData, balancesData] = await Promise.all([
+        api.getExpenses(id),
+        api.getBalances(id),
+      ])
+      setExpenses(expensesData)
+      setBalances(balancesData)
+    } catch (err) {
+      setFinancialError(
+        err instanceof Error ? err.message : 'Error al cargar gastos y balances',
+      )
+    }
+  }, [id])
+
   const loadData = useCallback(async () => {
     if (!id) return
     setLoading(true)
     setError(null)
     try {
-      const [groupData, usersData] = await Promise.all([
+      const [groupData, usersData, expensesData, balancesData] = await Promise.all([
         api.getGroup(id),
         api.getUsers(),
+        api.getExpenses(id),
+        api.getBalances(id),
       ])
       setGroup(groupData)
       setAllUsers(usersData)
+      setExpenses(expensesData)
+      setBalances(balancesData)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar grupo')
     } finally {
@@ -55,6 +112,101 @@ export function GroupDetailPage() {
     () => allUsers.filter((u) => !memberUserIds.has(u.id)),
     [allUsers, memberUserIds],
   )
+
+  const activeBalances = useMemo(
+    () => balances.filter((b) => b.amount > 0),
+    [balances],
+  )
+
+  const openExpenseModal = () => {
+    const memberIds = group?.members.map((m) => m.user.id) ?? []
+    setExpenseDescription('')
+    setExpenseAmount('')
+    setExpensePaidById(memberIds[0] ?? '')
+    setExpenseParticipantIds(new Set(memberIds))
+    setCreateExpenseError(null)
+    setShowExpenseModal(true)
+  }
+
+  const toggleParticipant = (userId: string) => {
+    setExpenseParticipantIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(userId)) {
+        next.delete(userId)
+      } else {
+        next.add(userId)
+      }
+      return next
+    })
+  }
+
+  const handleCreateExpense = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!id) return
+
+    const amount = parseFloat(expenseAmount)
+    if (!expenseDescription.trim()) {
+      setCreateExpenseError('La descripción es obligatoria')
+      return
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setCreateExpenseError('Ingresa un monto válido mayor a cero')
+      return
+    }
+    if (!expensePaidById) {
+      setCreateExpenseError('Selecciona quién pagó')
+      return
+    }
+    if (expenseParticipantIds.size === 0) {
+      setCreateExpenseError('Selecciona al menos un participante')
+      return
+    }
+
+    setCreatingExpense(true)
+    setCreateExpenseError(null)
+
+    try {
+      await api.createExpense(id, {
+        description: expenseDescription.trim(),
+        amount,
+        paidById: expensePaidById,
+        participantIds: [...expenseParticipantIds],
+      })
+      setShowExpenseModal(false)
+      await loadFinancialData()
+    } catch (err) {
+      setCreateExpenseError(
+        err instanceof Error ? err.message : 'Error al crear gasto',
+      )
+    } finally {
+      setCreatingExpense(false)
+    }
+  }
+
+  const handleDeleteExpense = async (expense: Expense) => {
+    if (!id) return
+    if (
+      !window.confirm(
+        `¿Eliminar el gasto "${expense.description}" (${formatCurrency(expense.amount, group?.currency ?? 'MXN')})?`,
+      )
+    ) {
+      return
+    }
+
+    setDeletingExpenseId(expense.id)
+    setDeleteExpenseError(null)
+
+    try {
+      await api.deleteExpense(id, expense.id)
+      await loadFinancialData()
+    } catch (err) {
+      setDeleteExpenseError(
+        err instanceof Error ? err.message : 'Error al eliminar gasto',
+      )
+    } finally {
+      setDeletingExpenseId(null)
+    }
+  }
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -207,6 +359,108 @@ export function GroupDetailPage() {
         </div>
       </div>
 
+      {(financialError || deleteExpenseError) && (
+        <div style={{ marginBottom: '1rem' }}>
+          {financialError && <Alert>{financialError}</Alert>}
+          {deleteExpenseError && <Alert>{deleteExpenseError}</Alert>}
+        </div>
+      )}
+
+      <div className="panel section">
+        <div className="panel-header panel-header-row">
+          <span>Gastos</span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={openExpenseModal}
+            disabled={group.members.length === 0}
+          >
+            Agregar Gasto
+          </button>
+        </div>
+        <div className="panel-body">
+          {group.members.length === 0 ? (
+            <div className="empty-state" style={{ border: 'none', padding: '1.5rem' }}>
+              <p className="empty-state-text">
+                Agrega miembros al grupo para registrar gastos.
+              </p>
+            </div>
+          ) : expenses.length === 0 ? (
+            <div className="empty-state" style={{ border: 'none', padding: '1.5rem' }}>
+              <p className="empty-state-text">
+                Aún no hay gastos registrados en este grupo.
+              </p>
+            </div>
+          ) : (
+            <div className="expense-list">
+              {expenses.map((expense) => (
+                <div key={expense.id} className="expense-item">
+                  <div className="expense-info">
+                    <span className="expense-description">
+                      {expense.description}
+                    </span>
+                    <div className="expense-meta">
+                      <span>Pagó: {expense.paidBy.name}</span>
+                      <span>{formatDate(expense.date)}</span>
+                      <span>
+                        {expense.participants.length}{' '}
+                        {expense.participants.length === 1
+                          ? 'participante'
+                          : 'participantes'}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <span className="expense-amount">
+                      {formatCurrency(expense.amount, group.currency)}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void handleDeleteExpense(expense)}
+                      disabled={deletingExpenseId === expense.id}
+                      aria-label={`Eliminar gasto ${expense.description}`}
+                    >
+                      {deletingExpenseId === expense.id ? (
+                        <Spinner />
+                      ) : (
+                        'Eliminar'
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="panel section">
+        <div className="panel-header">Balances</div>
+        <div className="panel-body">
+          {activeBalances.length === 0 ? (
+            <p className="balance-settled">
+              Todas las cuentas están saldadas ✅
+            </p>
+          ) : (
+            <div className="balance-list">
+              {activeBalances.map((balance, index) => (
+                <div
+                  key={`${balance.from.id}-${balance.to.id}-${index}`}
+                  className="balance-item"
+                >
+                  <span className="balance-text">
+                    {balance.from.name} le debe{' '}
+                    {formatCurrency(balance.amount, group.currency)} a{' '}
+                    {balance.to.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="panel">
         <div className="panel-header">Agregar miembro</div>
         <div className="panel-body add-member-section">
@@ -300,6 +554,104 @@ export function GroupDetailPage() {
           </form>
         </div>
       </div>
+
+      {showExpenseModal && (
+        <Modal title="Agregar Gasto" onClose={() => setShowExpenseModal(false)}>
+          <form className="modal-form" onSubmit={handleCreateExpense}>
+            {createExpenseError && <Alert>{createExpenseError}</Alert>}
+
+            <div className="input-group">
+              <label className="input-label" htmlFor="expense-description">
+                Descripción
+              </label>
+              <input
+                id="expense-description"
+                className="input"
+                value={expenseDescription}
+                onChange={(e) => setExpenseDescription(e.target.value)}
+                placeholder="Cena, transporte, etc."
+                autoFocus
+                disabled={creatingExpense}
+              />
+            </div>
+
+            <div className="input-group">
+              <label className="input-label" htmlFor="expense-amount">
+                Monto ({group.currency})
+              </label>
+              <input
+                id="expense-amount"
+                type="number"
+                className="input"
+                value={expenseAmount}
+                onChange={(e) => setExpenseAmount(e.target.value)}
+                placeholder="0.00"
+                min="0.01"
+                step="0.01"
+                disabled={creatingExpense}
+              />
+            </div>
+
+            <div className="input-group">
+              <label className="input-label" htmlFor="expense-paid-by">
+                Pagó
+              </label>
+              <select
+                id="expense-paid-by"
+                className="select"
+                value={expensePaidById}
+                onChange={(e) => setExpensePaidById(e.target.value)}
+                disabled={creatingExpense}
+              >
+                {group.members.map((member) => (
+                  <option key={member.user.id} value={member.user.id}>
+                    {member.user.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="input-group">
+              <span className="input-label">Participantes</span>
+              <div className="participant-checkboxes">
+                {group.members.map((member) => (
+                  <label
+                    key={member.user.id}
+                    className="participant-checkbox"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={expenseParticipantIds.has(member.user.id)}
+                      onChange={() => toggleParticipant(member.user.id)}
+                      disabled={creatingExpense}
+                    />
+                    {member.user.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowExpenseModal(false)}
+                disabled={creatingExpense}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={creatingExpense}
+              >
+                {creatingExpense ? <Spinner /> : null}
+                Guardar gasto
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }

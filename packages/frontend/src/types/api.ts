@@ -86,3 +86,34 @@ export interface AddMemberWithUserInput {
   name: string
   email?: string
 }
+
+export interface ExpenseParticipant {
+  userId: string
+  splitAmount: number
+  user: { id: string; name: string }
+}
+
+export interface Expense {
+  id: string
+  groupId: string
+  paidById: string
+  description: string
+  amount: number
+  date: string
+  paidBy: { id: string; name: string }
+  participants: ExpenseParticipant[]
+}
+
+export interface BalanceSettlement {
+  from: { id: string; name: string }
+  to: { id: string; name: string }
+  amount: number
+}
+
+export interface CreateExpenseInput {
+  description: string
+  amount: number
+  paidById: string
+  participantIds: string[]
+  date?: string
+}

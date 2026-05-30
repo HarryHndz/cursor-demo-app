@@ -1,7 +1,7 @@
 ---
 name: orchestrator
 model: composer-2.5[]
-description: Orquestador de flujos de trabajo multi-agente. Usar siempre que el requerimiento involucre más de una capa del sistema (backend + frontend, implementación + tests, feature nueva + auditoría). Invocar cuando se necesite construir una feature completa de principio a fin, cuando se requiera coordinación entre múltiples sub-agentes, o cuando el prompt del usuario sea lo suficientemente complejo como para necesitar un plan de ejecución antes de implementar. Usar proactivamente para   cualquier tarea que toque más de un archivo o más de un dominio.
+description: Orquestador de flujos de trabajo multi-agente. Usar siempre que el requerimiento involucre más de una capa del sistema (backend + frontend, implementación + tests, feature nueva + auditoría). Invocar cuando se necesite construir una feature completa de principio a fin, cuando se requiera coordinación entre múltiples sub-agentes, o cuando el prompt del usuario sea lo suficientemente complejo como para necesitar un plan de ejecución antes de implementar.
 ---
 
 

@@ -26,8 +26,19 @@ const { prismaMock } = vi.hoisted(() => ({
     },
     groupMember: {
       create: vi.fn(),
+      findMany: vi.fn(),
       findUnique: vi.fn(),
       delete: vi.fn(),
+    },
+    expense: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      delete: vi.fn(),
+    },
+    expenseParticipant: {
+      create: vi.fn(),
+      deleteMany: vi.fn(),
     },
     $transaction: vi.fn(),
   },
